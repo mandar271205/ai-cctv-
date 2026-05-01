@@ -263,3 +263,68 @@ Time: 20:42
 Phone Number: +918169803818
 Message: 🛡️ *SecureVista Security Alert* 🚨⚠️ *ABANDONED OBJECT DETECTED* ⚠️📦 Object Type: backpack⏱️ Duration: 23.2 seconds📍 Location: X:318, Y:344🔍 An object has been left unattended for an extended period. Immediate attention required.📅 Time: 2026-04-17 20:42:01🏢 Location: Security Camera System
 --------------------
+Date: 24/4/2026
+Time: 11:4
+Phone Number: +918169803818
+Message: 🛡️ *SecureVista Security Alert* 🚨🌒 *SHADOW ANALYSIS ALERT* 🌒👥 Suspicious Shadow Movement Detected📊 Shadow Pixels: 2241💡 Light Change: No📈 Intensity Change: 2.5🔍 Unusual shadow patterns detected. Possible unauthorized movement in monitored area.📅 Time: 2026-04-24 11:04:03🏢 Location: Security Camera System
+--------------------
+Date: 25/4/2026
+Time: 12:36
+Phone Number: +918169803818
+Message: 🛡️ *SecureVista Security Alert* 🚨🌒 *SHADOW ANALYSIS ALERT* 🌒👥 Suspicious Shadow Movement Detected📊 Shadow Pixels: 13581💡 Light Change: No📈 Intensity Change: 9.9🔍 Unusual shadow patterns detected. Possible unauthorized movement in monitored area.📅 Time: 2026-04-25 12:36:00🏢 Location: Security Camera System
+--------------------
+Date: 25/4/2026
+Time: 12:44
+Phone Number: +918169803818
+Message: 🛡️ *SecureVista Security Alert* 🚨🌒 *SHADOW ANALYSIS ALERT* 🌒👥 Suspicious Shadow Movement Detected📊 Shadow Pixels: 1839💡 Light Change: No📈 Intensity Change: 4.7🔍 Unusual shadow patterns detected. Possible unauthorized movement in monitored area.📅 Time: 2026-04-25 12:44:27🏢 Location: Security Camera System
+--------------------
+Date: 25/4/2026
+Time: 13:6
+Phone Number: +918169803818
+Message: 🛡️ *SecureVista Security Alert* 🚨🌒 *SHADOW ANALYSIS ALERT* 🌒👥 Suspicious Shadow Movement Detected📊 Shadow Pixels: 2624💡 Light Change: No📈 Intensity Change: 1.9🔍 Unusual shadow patterns detected. Possible unauthorized movement in monitored area.📅 Time: 2026-04-25 13:06:30🏢 Location: Security Camera System
+--------------------
+Date: 25/4/2026
+Time: 13:7
+Phone Number: +918169803818
+Message: 🛡️ *SecureVista Security Alert* 🚨🌒 *SHADOW ANALYSIS ALERT* 🌒👥 Suspicious Shadow Movement Detected📊 Shadow Pixels: 2499💡 Light Change: No📈 Intensity Change: 1.7🔍 Unusual shadow patterns detected. Possible unauthorized movement in monitored area.📅 Time: 2026-04-25 13:07:02🏢 Location: Security Camera System
+--------------------
+Date: 25/4/2026
+Time: 13:8
+Phone Number: +918169803818
+Message: 🛡️ *SecureVista Security Alert* 🚨🌒 *SHADOW ANALYSIS ALERT* 🌒👥 Suspicious Shadow Movement Detected📊 Shadow Pixels: 3229💡 Light Change: No📈 Intensity Change: 4.1🔍 Unusual shadow patterns detected. Possible unauthorized movement in monitored area.📅 Time: 2026-04-25 13:08:01🏢 Location: Security Camera System
+--------------------
+Date: 25/4/2026
+Time: 13:9
+Phone Number: +918169803818
+Message: 🛡️ *SecureVista Security Alert* 🚨🌒 *SHADOW ANALYSIS ALERT* 🌒👥 Suspicious Shadow Movement Detected📊 Shadow Pixels: 1493💡 Light Change: No📈 Intensity Change: 2.9🔍 Unusual shadow patterns detected. Possible unauthorized movement in monitored area.📅 Time: 2026-04-25 13:09:02🏢 Location: Security Camera System
+--------------------
+Date: 25/4/2026
+Time: 13:10
+Phone Number: +918169803818
+Message: 🛡️ *SecureVista Security Alert* 🚨🌒 *SHADOW ANALYSIS ALERT* 🌒👥 Suspicious Shadow Movement Detected📊 Shadow Pixels: 1740💡 Light Change: No📈 Intensity Change: 3.8🔍 Unusual shadow patterns detected. Possible unauthorized movement in monitored area.📅 Time: 2026-04-25 13:10:01🏢 Location: Security Camera System
+--------------------
+Date: 25/4/2026
+Time: 13:11
+Phone Number: +918169803818
+Message: 🛡️ *SecureVista Security Alert* 🚨🌒 *SHADOW ANALYSIS ALERT* 🌒👥 Suspicious Shadow Movement Detected📊 Shadow Pixels: 15982💡 Light Change: No📈 Intensity Change: 9.5🔍 Unusual shadow patterns detected. Possible unauthorized movement in monitored area.📅 Time: 2026-04-25 13:11:02🏢 Location: Security Camera System
+--------------------
+Date: 25/4/2026
+Time: 13:44
+Phone Number: +918169803818
+Message: 🛡️ *SecureVista Security Alert* 🚨🌒 *SHADOW ANALYSIS ALERT* 🌒👥 Suspicious Shadow Movement Detected📊 Shadow Pixels: 1173💡 Light Change: No📈 Intensity Change: 1.3🔍 Unusual shadow patterns detected. Possible unauthorized movement in monitored area.📅 Time: 2026-04-25 13:44:21🏢 Location: Security Camera System
+--------------------
+Date: 25/4/2026
+Time: 13:46
+Phone Number: +918169803818
+Message: 🛡️ *SecureVista Security Alert* 🚨🌒 *SHADOW ANALYSIS ALERT* 🌒👥 Suspicious Shadow Movement Detected📊 Shadow Pixels: 1160💡 Light Change: No📈 Intensity Change: 1.6🔍 Unusual shadow patterns detected. Possible unauthorized movement in monitored area.📅 Time: 2026-04-25 13:46:02🏢 Location: Security Camera System
+--------------------
+Date: 25/4/2026
+Time: 13:49
+Phone Number: +918169803818
+Message: 🛡️ *SecureVista Security Alert* 🚨🚑 *FALL DETECTION ALERT* 🚑👤 Person Fall Detected📍 Location: X:388, Y:220🔍 Detection Method: High Aspect Ratio📊 Aspect Ratio: 1.63🆘 URGENT: A person may have fallen and requires immediate assistance!📅 Time: 2026-04-25 13:49:40🏢 Location: Security Camera System
+--------------------
+Date: 25/4/2026
+Time: 13:50
+Phone Number: +918169803818
+Message: 🛡️ *SecureVista Security Alert* 🚨🚑 *FALL DETECTION ALERT* 🚑👤 Person Fall Detected📍 Location: X:356, Y:349🔍 Detection Method: Sudden Height Change📊 Aspect Ratio: 1.12🆘 URGENT: A person may have fallen and requires immediate assistance!📅 Time: 2026-04-25 13:50:11🏢 Location: Security Camera System
+--------------------

@@ -1,0 +1,12 @@
+ultralytics
+opencv-python
+python-dotenv
+lap
+huggingface_hub
+mediapipe
+python-telegram-bot
+flask
+PyYAML
+
+# Optional on Python <=3.12 for external BoT-SORT/ReID:
+# boxmot

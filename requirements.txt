@@ -10,3 +10,6 @@ torch==2.0.1
 torchvision==0.15.2
 gunicorn==21.2.0
 opencv-python-headless==4.8.0.76
+PyYAML==6.0.2
+flask-socketio==5.3.6
+pywhatkit==5.4

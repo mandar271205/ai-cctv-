@@ -1,0 +1,11 @@
+path: ./dataset
+train: images/train
+val: images/val
+
+nc: 4
+names:
+  - Gun
+  - Knife
+  - Grenade
+  - Explosion
+

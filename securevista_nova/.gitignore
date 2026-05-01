@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+securevista.db
+evidence/*
+!evidence/.gitkeep
+*.out
+*.err

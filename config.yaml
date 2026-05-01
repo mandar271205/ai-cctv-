@@ -1,0 +1,81 @@
+server:
+  host: "0.0.0.0"
+  port: 7860
+  debug: false
+
+camera:
+  mode: "test"
+  source: "test5.mp4"
+  test_source: "test5.mp4"
+  camera_source: 0
+  fps_limit: 15
+  resolution: [640, 360]
+
+db:
+  path: "securevista_nova/securevista.db"
+
+evidence:
+  dir: "securevista_nova/evidence"
+  hash_algo: "sha256"
+
+models:
+  person: "CODEX/yolov8n.pt"
+  pose: "CODEX/yolov8n-pose.pt"
+  weapon: "CODEX/models/weapon-yolov8n-v2.pt"
+  fire:
+    - "weights/fire_best_V1.0_greyscaled.pt"
+    - "weights/trained_fire_dataset_V2.1.pt"
+    - "weights/trained_fire_dataset_V2.1_S.pt"
+  smoke:
+    - "weights/[25_epochs]trained_smoke_V1.1.pt"
+  tracker: "bytetrack.yaml"
+
+features:
+  loitering: true
+  pose_detection: true
+  weapon_detection: true
+  silent_sos: true
+  abandoned_object: true
+  exam_signals: false
+  night_vision: true
+  shadow_motion: true
+  fire_detection: true
+  smoke_detection: true
+  whatsapp_alerts: true
+  entry_exit: true
+  crowd_detection: true
+  heatmap: true
+  face_blur: true
+  blockchain: false
+
+thresholds:
+  loitering_seconds: 30
+  loitering_movement_px: 15
+  crowd_count: 5
+  weapon_confidence: 0.55
+  weapon_confirm_frames: 3
+  abandoned_seconds: 60
+  owner_radius_px: 120
+  night_brightness: 60
+  shadow_min_area: 2000
+  fall_confidence: 0.72
+
+performance:
+  yolo_imgsz: 320
+  person_every_n_frames: 1
+  secondary_model_every_n_frames: 15
+  jpeg_quality: 60
+
+blockchain:
+  rpc_url: "https://rpc-amoy.polygon.technology"
+  contract_address: "${CONTRACT_ADDRESS}"
+  private_key: "${PRIVATE_KEY}"
+  chain_id: 80002
+  log_tiers: [1, 2]
+
+alerts:
+  whatsapp:
+    enabled: true
+    phone_number: "+918169803818"
+    cooldown_seconds: 120
+    tiers: [1, 2]
