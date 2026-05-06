@@ -78,6 +78,25 @@ DEFAULT_CONFIG = {
             "tiers": [1, 2],
         }
     },
+    "nightwatch": {
+        "enabled": True,
+        "thermal_overlay": True,
+        "human_shadow_detection": True,
+        "silhouette_detection": True,
+        "low_light_boost": True,
+        "darkness_threshold": 0.35,
+        "human_shadow_conf": 0.45,
+        "dark_intrusion_conf": 0.50,
+        "thermal_style": "adaptive",
+    },
+    "whatsapp_alerts": {
+        "provider": "pywhatkit",
+        "send_images": False,
+        "send_all_alerts": False,
+        "cooldown_seconds": 15,
+        "retry_attempts": 3,
+        "queue_failed_alerts": True,
+    },
 }
 
 

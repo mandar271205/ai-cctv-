@@ -5,9 +5,13 @@ from collections import OrderedDict, defaultdict, deque
 from datetime import datetime
 
 class CentroidTracker:
-    """Enhanced centroid tracker with accurate person tracking"""
+    """Enhanced centroid tracker with stable dark-scene IDs and re-identification."""
     
-    def __init__(self, max_disappeared=50, max_distance=120):
+    def __init__(self, max_disappeared=80, max_distance=120):
+        # Re-ID buffer: recently deregistered objects for re-matching
+        self._reid_buffer: list[dict] = []   # [{id, centroid, bbox, frames_lost}]
+        self._reid_max_frames = 30           # frames to keep in re-ID buffer
+        self._reid_max_dist   = 150          # max px distance to re-ID
         self.next_object_id = 0
         self.objects = OrderedDict()
         self.disappeared = OrderedDict()
@@ -17,17 +21,28 @@ class CentroidTracker:
         self.object_positions_history = defaultdict(lambda: deque(maxlen=20))
         self.last_seen = OrderedDict()
         
-    def register(self, centroid, bbox):
-        """Register new object with centroid and bounding box"""
-        self.objects[self.next_object_id] = centroid
-        self.object_bboxes[self.next_object_id] = bbox
-        self.disappeared[self.next_object_id] = 0
-        self.last_seen[self.next_object_id] = datetime.now()
-        self.object_positions_history[self.next_object_id].append(centroid)
-        self.next_object_id += 1
+    def register(self, centroid, bbox, reuse_id=None):
+        """Register new object with centroid and bounding box. Optionally reuse a re-ID."""
+        oid = reuse_id if reuse_id is not None else self.next_object_id
+        self.objects[oid] = centroid
+        self.object_bboxes[oid] = bbox
+        self.disappeared[oid] = 0
+        self.last_seen[oid] = datetime.now()
+        self.object_positions_history[oid].append(centroid)
+        if reuse_id is None:
+            self.next_object_id += 1
         
     def deregister(self, object_id):
-        """Remove object from tracking"""
+        """Remove object from tracking — save to re-ID buffer before deletion."""
+        # Save to re-ID buffer so it can be reclaimed if person reappears
+        if object_id in self.objects:
+            self._reid_buffer.append({
+                "id":         object_id,
+                "centroid":   np.array(self.objects[object_id]),
+                "bbox":       self.object_bboxes.get(object_id, [0,0,0,0]),
+                "frames_lost": 0,
+            })
+
         if object_id in self.objects:
             del self.objects[object_id]
         if object_id in self.object_bboxes:
@@ -35,10 +50,42 @@ class CentroidTracker:
         if object_id in self.disappeared:
             del self.disappeared[object_id]
         if object_id in self.last_seen:
-            del self.last_seen[object_id]  
+            del self.last_seen[object_id]
         if object_id in self.object_positions_history:
             del self.object_positions_history[object_id]
+
+        # Age + expire re-ID buffer
+        self._reid_buffer = [
+            e for e in self._reid_buffer
+            if e["id"] != object_id or e["frames_lost"] < self._reid_max_frames
+        ]
+        for e in self._reid_buffer:
+            e["frames_lost"] += 1
+        self._reid_buffer = [e for e in self._reid_buffer if e["frames_lost"] <= self._reid_max_frames]
             
+    def _try_reid(self, centroid, bbox):
+        """Try to match a new detection against the re-ID buffer."""
+        best    = None
+        best_d  = self._reid_max_dist
+        for entry in self._reid_buffer:
+            d = float(np.linalg.norm(np.array(centroid) - entry["centroid"]))
+            if d < best_d:
+                best_d = d
+                best   = entry
+        if best is not None:
+            self._reid_buffer.remove(best)
+            return best["id"]
+        return None
+
+    def _predict_centroid(self, object_id):
+        """Linear prediction of centroid position from history (helps in dark scenes)."""
+        history = list(self.object_positions_history.get(object_id, []))
+        if len(history) < 3:
+            return np.array(self.objects[object_id])
+        pts = np.array([h.tolist() if hasattr(h, 'tolist') else list(h) for h in history[-5:]])
+        delta = pts[-1] - pts[-2]
+        return pts[-1] + delta   # simple linear extrapolation
+
     def update(self, detections_data):
         """Update tracker with detection data (list of [x1, y1, x2, y2])"""
         if len(detections_data) == 0:
@@ -111,10 +158,16 @@ class CentroidTracker:
                         if self.disappeared[object_id] > self.max_disappeared:
                             self.deregister(object_id)
             else:
-                # Register new objects for unmatched detections
+                # Try re-ID first, then register new
                 for col in unused_col_indexes:
-                    self.register(input_centroids[col], input_bboxes[col])
-                    
+                    reuse_id = self._try_reid(input_centroids[col], input_bboxes[col])
+                    self.register(input_centroids[col], input_bboxes[col], reuse_id=reuse_id)
+
+        # Tick up re-ID buffer aging
+        for e in self._reid_buffer:
+            e["frames_lost"] += 1
+        self._reid_buffer = [e for e in self._reid_buffer if e["frames_lost"] <= self._reid_max_frames]
+
         return self.get_objects_with_info()
     
     def get_objects_with_info(self):
@@ -122,16 +175,18 @@ class CentroidTracker:
         objects_info = {}
         for object_id, centroid in self.objects.items():
             # Convert numpy arrays to lists for JSON serialization
-            positions_history = [pos.tolist() if hasattr(pos, 'tolist') else list(pos) 
+            positions_history = [pos.tolist() if hasattr(pos, 'tolist') else list(pos)
                                for pos in self.object_positions_history[object_id]]
-            
-            objects_info[str(object_id)] = {  # Convert key to string
-                'centroid': centroid.tolist() if hasattr(centroid, 'tolist') else list(centroid),
-                'bbox': self.object_bboxes[object_id],
-                'last_seen': self.last_seen[object_id].isoformat(),
+            centroid_list = centroid.tolist() if hasattr(centroid, 'tolist') else list(centroid)
+
+            objects_info[str(object_id)] = {
+                'centroid':          centroid_list,
+                'bbox':              self.object_bboxes[object_id],
+                'last_seen':         self.last_seen[object_id].isoformat(),
                 'positions_history': positions_history,
-                'is_stationary': self.is_object_stationary(object_id),
-                'id': object_id
+                'is_stationary':     self.is_object_stationary(object_id),
+                'is_in_shadow':      False,   # set externally by NightWatch if needed
+                'id':                object_id
             }
         return objects_info
     

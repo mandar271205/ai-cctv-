@@ -19,6 +19,7 @@ from securevista_nova.detectors import (
     PoseDetector,
     SOSDetector,
     WeaponDetector,
+    ThreatAnalyzer,
 )
 from securevista_nova.nightwatch import NightWatch
 from securevista_nova.pipeline.model_registry import ModelRegistry
@@ -69,6 +70,7 @@ class FrameRouter:
         self.entry_exit = EntryExitCounter(self.width, self.height)
         self.heatmap = HeatmapEngine(self.width, self.height)
         self.crowd = CrowdDetector(config)
+        self.threat_analyzer = ThreatAnalyzer(config)
         self.risk = RiskScoreEngine()
 
         self.analytics = self._empty_analytics("idle")
@@ -77,7 +79,11 @@ class FrameRouter:
         if self.running:
             return True
         source = self._resolve_source()
-        self.capture = cv2.VideoCapture(source)
+        if isinstance(source, int):
+            self.capture = cv2.VideoCapture(source, cv2.CAP_DSHOW)
+        else:
+            self.capture = cv2.VideoCapture(source)
+        
         if not self.capture.isOpened():
             self.analytics = self._empty_analytics(f"unable to open source {source}")
             return False
@@ -150,92 +156,159 @@ class FrameRouter:
     def process_frame(self, frame):
         self.frame_index += 1
         features = self.config.get("features", {})
-        alerts = []
+        alerts   = []
 
-        night = self.nightwatch.process(frame)
-        frame = night["frame"]
-        if night["night_mode"] and not self.last_night_mode:
-            alerts.append(
-                {
-                    "alert_type": "NIGHT_MODE",
-                    "tier": 4,
-                    "description": "NightWatch low-light mode enabled",
-                    "payload": {"brightness": night["brightness"]},
-                }
+        # ── NightWatch 2.0 ────────────────────────────────────────────
+        night = {}
+        if features.get("night_vision", True):
+            night      = self.nightwatch.process(frame)
+            frame      = night["frame"]
+            night_mode = night.get("night_mode", False)
+            light_mode = night.get("light_mode", "bright")
+            brightness = night.get("brightness", 128.0)
+        else:
+            night_mode = False
+            light_mode = "bright"
+            brightness = 255.0
+
+        # Emit NIGHT_MODE transition alert
+        if night_mode and not self.last_night_mode:
+            alerts.append({
+                "alert_type":  "NIGHT_MODE",
+                "tier":        4,
+                "description": f"NightWatch 2.0 activated — mode: {light_mode}",
+                "payload":     {"brightness": brightness, "light_mode": light_mode},
+            })
+        self.last_night_mode = night_mode
+
+        # Propagate dark-scene human alerts from NightWatch directly
+        for nw_alert in night.get("alerts", []):
+            alerts.append(nw_alert)
+
+        # Legacy shadow_motion alert (non-human generic motion)
+        non_human_boxes = [
+            b for b in night.get("motion_boxes", [])
+            if not any(
+                b[0] >= s["bbox"][0] and b[1] >= s["bbox"][1]
+                for s in night.get("silhouettes", [])
             )
-        self.last_night_mode = night["night_mode"]
+        ]
+        if features.get("shadow_motion", True) and non_human_boxes:
+            alerts.append({
+                "alert_type":  "SHADOW_MOTION",
+                "tier":        3,
+                "description": f"Generic shadow/motion in {len(non_human_boxes)} region(s)",
+                "payload": {"motion_boxes": non_human_boxes[:5]},
+            })
 
-        if features.get("shadow_motion", True) and night.get("motion_boxes"):
-            alerts.append(
-                {
-                    "alert_type": "SHADOW_MOTION",
-                    "tier": 3,
-                    "description": f"Shadow/motion detected in {len(night['motion_boxes'])} regions",
-                    "payload": {"motion_boxes": night["motion_boxes"][:5]},
-                }
-            )
-
-        person = self.person_tracker.process(frame)
-        frame = person["frame"]
+        # ── Person detection (light-level aware) ─────────────────────
+        person = self.person_tracker.process(
+            frame, night_mode=night_mode, light_mode=light_mode
+        )
+        frame  = person["frame"]
         tracks = person["tracks"]
 
+        # ── Pose detection (dark-mode aware) ─────────────────────────
         postures = {}
+        raw_poses = []
         if features.get("pose_detection", True):
-            pose = self.pose_detector.process(frame, tracks, self.frame_index)
-            frame = pose["frame"]
-            postures = pose["postures"]
-            alerts.extend(pose["alerts"])
+            # Skip heavy pose in extreme dark if no persons detected (perf optimisation)
+            if light_mode == "extreme_dark" and not tracks:
+                pass
+            else:
+                pose = self.pose_detector.process(
+                    frame, tracks, self.frame_index,
+                    night_mode=night_mode, light_mode=light_mode
+                )
+                frame    = pose["frame"]
+                postures = pose["postures"]
+                alerts.extend(pose["alerts"])
+                raw_poses = self.pose_detector.cached_pose_boxes
 
+        # ── Weapon detection (dark-mode aware) ───────────────────────
         if features.get("weapon_detection", True):
-            weapon = self.weapon_detector.process(frame)
+            weapon = self.weapon_detector.process(
+                frame, night_mode=night_mode, light_mode=light_mode,
+                person_tracks=tracks
+            )
             frame = weapon["frame"]
             alerts.extend(weapon["alerts"])
 
+        # ── Fire / Smoke ──────────────────────────────────────────────
         if features.get("fire_detection", True) or features.get("smoke_detection", True):
             fire_smoke = self.fire_smoke_detector.process(frame, self.frame_index)
-            frame = fire_smoke["frame"]
+            frame      = fire_smoke["frame"]
             for alert in fire_smoke["alerts"]:
-                if alert["alert_type"] == "FIRE" and not features.get("fire_detection", True):
+                if alert["alert_type"] == "FIRE"  and not features.get("fire_detection",  True):
                     continue
                 if alert["alert_type"] == "SMOKE" and not features.get("smoke_detection", True):
                     continue
                 alerts.append(alert)
 
+        # ── SOS ───────────────────────────────────────────────────────
         if features.get("silent_sos", True):
-            sos = self.sos_detector.process(frame)
+            sos   = self.sos_detector.process(frame)
             frame = sos["frame"]
             alerts.extend(sos["alerts"])
 
-        if features.get("abandoned_object", True):
-            alerts.extend(self.abandoned_detector.process(person["all_detections"], tracks))
+        # ── Group Threat / Assault Analysis ───────────────────────────
+        assault_threats = self.threat_analyzer.analyze(
+            {t["id"]: t["bbox"] for t in tracks},
+            raw_poses,
+            weapon.get("detections", []) if "weapon" in locals() else []
+        )
+        for t in assault_threats:
+            alerts.append({
+                "alert_type": t["type"],
+                "tier": t["tier"],
+                "description": t["description"],
+                "track_id": t["track_ids"][0] if t["track_ids"] else None,
+                "payload": {"involved": t["track_ids"]}
+            })
+            for tid in t["track_ids"]:
+                # Color code tracked boxes with high threat
+                if tid in self.person_tracker.tracks:
+                    self.person_tracker.tracks[tid]["status"] = "threat"
 
+        # ── Publishing & Analytics ──────────────────────────────────────────
+        if features.get("abandoned_object", True):
+            alerts.extend(
+                self.abandoned_detector.process(person["all_detections"], tracks)
+            )
+
+        # ── Loitering ─────────────────────────────────────────────────
         if features.get("loitering", True):
             alerts.extend(self.loitering_detector.process(tracks))
 
-        if features.get("exam_signals", False):
-            exam = self.exam_detector.process(frame, tracks, postures)
+        # ── Exam signals (skip in extreme dark for performance) ────────
+        if features.get("exam_signals", False) and light_mode != "extreme_dark":
+            exam  = self.exam_detector.process(frame, tracks, postures)
             frame = exam["frame"]
             alerts.extend(exam["alerts"])
 
+        # ── Entry / Exit ──────────────────────────────────────────────
         entry_count = exit_count = 0
         if features.get("entry_exit", True):
-            entry = self.entry_exit.process(frame, tracks)
-            frame = entry["frame"]
+            entry       = self.entry_exit.process(frame, tracks)
+            frame       = entry["frame"]
             entry_count = entry["entry_count"]
-            exit_count = entry["exit_count"]
+            exit_count  = entry["exit_count"]
 
+        # ── Heatmap (skip in extreme dark for performance) ────────────
         zones = {}
-        if features.get("heatmap", True):
-            heat = self.heatmap.process(frame, tracks, draw=True)
+        if features.get("heatmap", True) and light_mode != "extreme_dark":
+            heat  = self.heatmap.process(frame, tracks, draw=True)
             frame = heat["frame"]
             zones = heat["zone_counts"]
 
+        # ── Crowd ─────────────────────────────────────────────────────
         if features.get("crowd_detection", True):
             alerts.extend(self.crowd.process(tracks))
 
         published = self._publish_alerts(alerts, frame)
         self._write_person_rows(tracks, entry_count, exit_count)
-        self._draw_overlay(frame, tracks, published, entry_count, exit_count)
+        self._draw_overlay(frame, tracks, published, entry_count, exit_count,
+                           night_mode=night_mode, light_mode=light_mode)
         self._update_analytics(tracks, zones, published, entry_count, exit_count, night)
         return frame
 
@@ -281,30 +354,44 @@ class FrameRouter:
     def _update_analytics(self, tracks, zones, published, entry_count, exit_count, night):
         with self.lock:
             self.analytics = {
-                "system": "SecureVista NOVA",
-                "status": "active" if self.running else "inactive",
-                "frame_index": self.frame_index,
-                "people_count": len(tracks),
-                "entry_count": entry_count,
-                "exit_count": exit_count,
-                "zones": zones,
-                "risk_scores": self.risk.snapshot(),
-                "night_mode": night.get("night_mode", False),
-                "brightness": night.get("brightness"),
-                "fps": self._fps(),
-                "recent_alerts": self.alert_bus.recent(limit=10),
+                "system":               "SecureVista NOVA",
+                "status":               "active" if self.running else "inactive",
+                "frame_index":          self.frame_index,
+                "people_count":         len(tracks),
+                "entry_count":          entry_count,
+                "exit_count":           exit_count,
+                "zones":                zones,
+                "risk_scores":          self.risk.snapshot(),
+                "night_mode":           night.get("night_mode", False),
+                "light_mode":           night.get("light_mode", "bright"),
+                "brightness":           night.get("brightness"),
+                "silhouette_count":     len(night.get("silhouettes", [])),
+                "fps":                  self._fps(),
+                "recent_alerts":        self.alert_bus.recent(limit=10),
                 "last_published_alerts": published,
-                "features": self.get_controls(),
-                "source": self.get_source_status(),
-                "models": self.model_status(),
+                "whatsapp_status":      self.alert_bus.get_whatsapp_status(),
+                "features":             self.get_controls(),
+                "source":               self.get_source_status(),
+                "models":               self.model_status(),
             }
 
-    def _draw_overlay(self, frame, tracks, published, entry_count, exit_count):
-        cv2.rectangle(frame, (10, self.height - 150), (470, self.height - 10), (0, 0, 0), -1)
-        cv2.putText(frame, "SecureVista NOVA", (20, self.height - 118), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (255, 255, 255), 2)
-        cv2.putText(frame, f"People: {len(tracks)}  Entry: {entry_count}  Exit: {exit_count}", (20, self.height - 86), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2)
-        cv2.putText(frame, f"Alerts this frame: {len(published)}", (20, self.height - 58), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 2)
-        cv2.putText(frame, f"Frame: {self.frame_index}", (20, self.height - 30), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (180, 220, 255), 2)
+    def _draw_overlay(self, frame, tracks, published, entry_count, exit_count,
+                      night_mode=False, light_mode="bright"):
+        cv2.rectangle(frame, (10, self.height - 170), (540, self.height - 10), (0, 0, 0), -1)
+        cv2.putText(frame, "SecureVista NOVA 2.0",
+                    (20, self.height - 140), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (255, 255, 255), 2)
+        cv2.putText(frame, f"People: {len(tracks)}  Entry: {entry_count}  Exit: {exit_count}",
+                    (20, self.height - 108), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2)
+        cv2.putText(frame, f"Alerts this frame: {len(published)}",
+                    (20, self.height - 78), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 2)
+        cv2.putText(frame, f"Frame: {self.frame_index}",
+                    (20, self.height - 50), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (180, 220, 255), 2)
+        # NightWatch 2.0 status
+        if night_mode:
+            mode_color = (0, 100, 255) if light_mode == "extreme_dark" else (80, 220, 80)
+            mode_label = f"NIGHTWATCH [{light_mode.upper()}]"
+            cv2.putText(frame, mode_label,
+                        (20, self.height - 22), cv2.FONT_HERSHEY_SIMPLEX, 0.5, mode_color, 1)
 
     def _resolve_source(self):
         source = self.config.get("camera", {}).get("source", 0)

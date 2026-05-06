@@ -75,7 +75,26 @@ blockchain:
 
 alerts:
   whatsapp:
-    enabled: true
+    enabled: false
     phone_number: "+918169803818"
     cooldown_seconds: 120
     tiers: [1, 2]
+
+nightwatch:
+  enabled: true
+  thermal_overlay: true
+  human_shadow_detection: true
+  silhouette_detection: true
+  low_light_boost: true
+  darkness_threshold: 0.35
+  human_shadow_conf: 0.45
+  dark_intrusion_conf: 0.50
+  thermal_style: "adaptive"
+
+whatsapp_alerts:
+  provider: "pywhatkit"
+  send_images: false
+  send_all_alerts: false
+  cooldown_seconds: 15
+  retry_attempts: 3
+  queue_failed_alerts: true

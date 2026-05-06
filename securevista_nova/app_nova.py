@@ -1,3 +1,4 @@
+
 from flask import Flask, Response, jsonify, request
 from flask_cors import CORS
 import os
@@ -71,6 +72,24 @@ def create_app(config_path=None):
           <main>
             <section><img src="/stream" /></section>
             <aside>
+              <div class="panel" style="border-left: 3px solid #37a2ff;">
+                <label>NightWatch 2.0 Status</label>
+                <div id="nightwatchStatus" style="font-size:14px; margin-bottom:8px;">Mode: <span>BRIGHT</span></div>
+                <div id="nightwatchDetails" style="font-size:12px; color:#9fb3d0;">Brightness: -- | Silhouettes: 0</div>
+              </div>
+              <div class="panel">
+                <label>WhatsApp Alert Queue</label>
+                <div id="whatsappStatus" style="font-size:13px; color:#9fb3d0;">Status: -- | Queued: 0 | Sent: 0</div>
+              </div>
+              <div class="panel">
+                <label>Track Colors Legend</label>
+                <div style="display:flex; gap:8px; font-size:11px; flex-wrap:wrap; margin-bottom:4px;">
+                  <span style="color:#00d250;">■ Normal</span>
+                  <span style="color:#dcdc00;">■ Dark Region</span>
+                  <span style="color:#008cff;">■ Suspicious</span>
+                  <span style="color:#0000dc;">■ Threat</span>
+                </div>
+              </div>
               <div class="panel">
                 <label>Model toggles</label>
                 <div id="toggles" class="controls"></div>
@@ -145,7 +164,33 @@ def create_app(config_path=None):
               const data = await res.json();
               renderToggles(data.features);
               renderModelToggles(data.models);
-              document.getElementById('analytics').textContent = JSON.stringify(data, null, 2);
+              
+              // Update NightWatch panel
+              const nwSpan = document.querySelector('#nightwatchStatus span');
+              const nwDet = document.getElementById('nightwatchDetails');
+              if(data.night_mode) {
+                 nwSpan.textContent = data.light_mode.toUpperCase();
+                 nwSpan.style.color = data.light_mode === 'extreme_dark' ? '#ff6400' : '#50d250';
+              } else {
+                 nwSpan.textContent = 'BRIGHT (OFF)';
+                 nwSpan.style.color = '#9fb3d0';
+              }
+              nwDet.textContent = `Brightness: ${(data.brightness||0).toFixed(1)} | Silhouettes: ${data.silhouette_count || 0}`;
+
+              // Update WhatsApp panel
+              const wa = data.whatsapp_status;
+              if(wa) {
+                 const waDiv = document.getElementById('whatsappStatus');
+                 waDiv.textContent = `Status: ${wa.enabled ? 'ON' : 'OFF'} | Queued: ${wa.queue_size} | Sent: ${wa.stats?.sent || 0} | Failed: ${wa.stats?.failed || 0}`;
+                 waDiv.style.color = wa.enabled ? '#e5edf7' : '#9fb3d0';
+              }
+
+              // Filter out large blocks from raw dump for cleaner view
+              const cleanData = {...data};
+              delete cleanData.features;
+              delete cleanData.models;
+              delete cleanData.last_published_alerts;
+              document.getElementById('analytics').textContent = JSON.stringify(cleanData, null, 2);
             }
             loadSource();
             setInterval(refresh, 1500); refresh();
@@ -267,3 +312,6 @@ def main():
         socketio.run(app, host=host, port=port, debug=debug, allow_unsafe_werkzeug=True)
     else:
         app.run(host=host, port=port, debug=debug, threaded=True)
+
+if __name__ == "__main__":
+    main()

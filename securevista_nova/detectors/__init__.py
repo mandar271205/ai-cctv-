@@ -9,6 +9,7 @@ from .fire_smoke_detector import FireSmokeDetector
 from .entry_exit import EntryExitCounter
 from .crowd_detector import CrowdDetector
 from .heatmap import HeatmapEngine
+from .threat_analyzer import ThreatAnalyzer
 
 __all__ = [
     "PersonTracker",
@@ -22,4 +23,5 @@ __all__ = [
     "EntryExitCounter",
     "CrowdDetector",
     "HeatmapEngine",
+    "ThreatAnalyzer",
 ]
